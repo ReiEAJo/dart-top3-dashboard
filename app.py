@@ -98,6 +98,7 @@ CUSTOM_CSS = """
         padding: 1.12rem 1.18rem;
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
         height: 100%;
+        overflow: visible;
     }
     .top-card-header {
         display: flex;
@@ -163,17 +164,29 @@ CUSTOM_CSS = """
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 0.42rem;
         margin-top: 0.42rem;
+        overflow: visible;
     }
     .kpi-cell {
+        position: relative;
         background: #F8FAFC;
         border: 1px solid #EEF2F6;
         border-radius: 8px;
         padding: 0.44rem 0.48rem;
         min-width: 0;
+        cursor: help;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kpi-cell:hover {
+        border-color: #93C5FD;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
+        z-index: 60;
     }
     .kpi-cell.highlight {
         background: #EFF6FF;
         border-color: #DBEAFE;
+    }
+    .kpi-cell.highlight:hover {
+        border-color: #60A5FA;
     }
     .kpi-label {
         font-size: 0.69rem;
@@ -208,17 +221,134 @@ CUSTOM_CSS = """
         grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 0.55rem;
         margin: 0.45rem 0 0.85rem 0;
+        overflow: visible;
     }
     .detail-metric-card {
+        position: relative;
         background: #F8FAFC;
         border: 1px solid #E2E8F0;
         border-radius: 10px;
         padding: 0.65rem 0.78rem;
         min-width: 0;
+        cursor: help;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .detail-metric-card:hover {
+        border-color: #93C5FD;
+        box-shadow: 0 2px 8px rgba(37, 99, 235, 0.09);
+        z-index: 60;
     }
     .detail-metric-card.primary {
         background: #EFF6FF;
         border-color: #BFDBFE;
+    }
+    .detail-metric-card.primary:hover {
+        border-color: #60A5FA;
+    }
+
+    /* Streamlit 래퍼 컨테이너 밖으로도 팝업창이 잘리지 않고 최상단에 뜨도록 보장 */
+    div[data-testid="stColumn"],
+    div[data-testid="stElementContainer"],
+    div[data-testid="stMarkdown"],
+    div[data-testid="stMarkdownContainer"] {
+        overflow: visible !important;
+    }
+    div[data-testid="stElementContainer"]:hover,
+    div[data-testid="stColumn"]:hover {
+        z-index: 999 !important;
+    }
+
+    /* 마우스 호버 시에만 뜨는 별도 재무지수 설명 팝업창 */
+    .idx-tooltip {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+        position: absolute;
+        bottom: calc(100% + 10px);
+        left: 50%;
+        transform: translateX(-50%) translateY(4px);
+        width: 245px;
+        background: #0F172A;
+        color: #F8FAFC;
+        border: 1px solid #334155;
+        border-radius: 10px;
+        padding: 0.68rem 0.78rem;
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.25);
+        z-index: 9999;
+        transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+        text-align: left;
+        white-space: normal;
+        word-break: keep-all;
+    }
+    .idx-tooltip::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        border-width: 6px;
+        border-style: solid;
+        border-color: #0F172A transparent transparent transparent;
+    }
+    .kpi-cell:hover .idx-tooltip,
+    .detail-metric-card:hover .idx-tooltip {
+        visibility: visible;
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+    /* 카드 좌·우 끝 셀은 팝업창이 잘리지 않도록 좌/우 정렬 */
+    .kpi-grid > .kpi-cell:nth-child(3n+1) .idx-tooltip,
+    .detail-metric-grid > .detail-metric-card:first-child .idx-tooltip {
+        left: 0;
+        transform: translateX(0) translateY(4px);
+    }
+    .kpi-grid > .kpi-cell:nth-child(3n+1):hover .idx-tooltip,
+    .detail-metric-grid > .detail-metric-card:first-child:hover .idx-tooltip {
+        transform: translateX(0) translateY(0);
+    }
+    .kpi-grid > .kpi-cell:nth-child(3n+1) .idx-tooltip::after,
+    .detail-metric-grid > .detail-metric-card:first-child .idx-tooltip::after {
+        left: 26px;
+        transform: none;
+    }
+    .kpi-grid > .kpi-cell:nth-child(3n) .idx-tooltip,
+    .detail-metric-grid > .detail-metric-card:last-child .idx-tooltip {
+        left: auto;
+        right: 0;
+        transform: translateX(0) translateY(4px);
+    }
+    .kpi-grid > .kpi-cell:nth-child(3n):hover .idx-tooltip,
+    .detail-metric-grid > .detail-metric-card:last-child:hover .idx-tooltip {
+        transform: translateX(0) translateY(0);
+    }
+    .kpi-grid > .kpi-cell:nth-child(3n) .idx-tooltip::after,
+    .detail-metric-grid > .detail-metric-card:last-child .idx-tooltip::after {
+        left: auto;
+        right: 26px;
+        transform: none;
+    }
+    .tt-title {
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        margin-bottom: 0.24rem;
+    }
+    .tt-formula {
+        display: inline-block;
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: #93C5FD;
+        background: rgba(59, 130, 246, 0.16);
+        border: 1px solid rgba(147, 197, 253, 0.25);
+        border-radius: 5px;
+        padding: 0.1rem 0.4rem;
+        margin-bottom: 0.34rem;
+    }
+    .tt-desc {
+        font-size: 0.73rem;
+        font-weight: 400;
+        color: #E2E8F0;
+        line-height: 1.45;
     }
     .dm-label {
         font-size: 0.74rem;
@@ -359,6 +489,35 @@ CUSTOM_CSS = """
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 0.45rem;
         }
+        .detail-metric-grid > .detail-metric-card:nth-child(2n+1) .idx-tooltip {
+            left: 0;
+            right: auto;
+            transform: translateX(0) translateY(4px);
+        }
+        .detail-metric-grid > .detail-metric-card:nth-child(2n+1):hover .idx-tooltip {
+            transform: translateX(0) translateY(0);
+        }
+        .detail-metric-grid > .detail-metric-card:nth-child(2n+1) .idx-tooltip::after {
+            left: 24px;
+            right: auto;
+            transform: none;
+        }
+        .detail-metric-grid > .detail-metric-card:nth-child(2n) .idx-tooltip {
+            left: auto;
+            right: 0;
+            transform: translateX(0) translateY(4px);
+        }
+        .detail-metric-grid > .detail-metric-card:nth-child(2n):hover .idx-tooltip {
+            transform: translateX(0) translateY(0);
+        }
+        .detail-metric-grid > .detail-metric-card:nth-child(2n) .idx-tooltip::after {
+            left: auto;
+            right: 24px;
+            transform: none;
+        }
+        .idx-tooltip {
+            width: 220px;
+        }
         .detail-metric-card {
             padding: 0.56rem 0.65rem;
         }
@@ -447,6 +606,65 @@ CATEGORY_META = {
         "is_financial": False,
     },
 }
+
+# 마우스 호버 시 별도 팝업창으로 표시할 재무제표 지수 설명 사전
+INDEX_TOOLTIP_INFO: Dict[str, Tuple[str, str, str]] = {
+    "ROE": (
+        "ROE · 자기자본이익률",
+        "당기순이익 ÷ 자기자본 × 100",
+        "주주가 투자한 자기자본으로 얼마만큼의 순이익을 창출했는지 나타내는 대표 수익성 지표입니다. 높을수록 자본 효율성이 우수합니다.",
+    ),
+    "ROA": (
+        "ROA · 총자산이익률",
+        "당기순이익 ÷ 자산총계 × 100",
+        "자기자본과 부채를 합친 기업의 전체 자산을 얼마나 효율적으로 운용해 순이익을 냈는지 보여줍니다.",
+    ),
+    "영업이익률": (
+        "영업이익률",
+        "영업이익 ÷ 매출액(영업수익) × 100",
+        "매출 대비 본업(영업활동)에서 남긴 이익의 비중으로, 핵심 사업 경쟁력과 원가 관리 능력을 나타냅니다.",
+    ),
+    "순이익률": (
+        "순이익률",
+        "당기순이익 ÷ 매출액(영업수익) × 100",
+        "이자비용·영업외손익·법인세까지 모두 차감한 뒤 최종적으로 기업에 남는 순이익의 비중입니다.",
+    ),
+    "부채비율": (
+        "부채비율",
+        "부채총계 ÷ 자본총계 × 100",
+        "자기자본 대비 부채의 비율을 뜻하는 재무안정성 지표입니다. 낮을수록(통상 100~200% 이하) 재무구조가 안정적입니다.",
+    ),
+    "부채 · 유동비율": (
+        "부채비율 · 유동비율",
+        "부채÷자본 · 유동자산÷유동부채",
+        "부채비율은 낮을수록 장기 재무건전성이 높고, 유동비율은 높을수록(통상 150% 이상) 단기 채무 상환 능력이 우수합니다.",
+    ),
+    "자기자본비율": (
+        "자기자본비율",
+        "자본총계 ÷ 자산총계 × 100",
+        "총자산 중 상환 의무가 없는 자기자본의 비중으로, 높을수록 재무 건전성과 위기 대응 완충력이 높습니다.",
+    ),
+    "PER_PBR": (
+        "PER · PBR (가치평가 지수)",
+        "시가총액÷순이익 · 시가총액÷자본총계",
+        "주가가 연간 순이익(PER) 및 순자산(PBR)의 몇 배에 거래되는지 보여주며, 낮을수록 이익·자산 대비 저평가 구간으로 해석합니다.",
+    ),
+}
+
+
+def build_tooltip_html(key: str) -> str:
+    """재무지수 셀 호버 시 표시할 별도 팝업창 HTML을 생성합니다."""
+    info = INDEX_TOOLTIP_INFO.get(key)
+    if not info:
+        return ""
+    title, formula, desc = info
+    return (
+        f'<div class="idx-tooltip" role="tooltip">'
+        f'<div class="tt-title">{title}</div>'
+        f'<div class="tt-formula">{formula}</div>'
+        f'<div class="tt-desc">{desc}</div>'
+        f"</div>"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1619,31 +1837,37 @@ def render_company_index_detail(
         f"""
         <div class="detail-metric-grid">
             <div class="detail-metric-card primary">
+                {build_tooltip_html('ROE')}
                 <div class="dm-label">ROE (자기자본이익률)</div>
                 <div class="dm-val">{_fmt_pct(latest.get('ROE(%)'))}</div>
                 {_delta_html('ROE(%)')}
             </div>
             <div class="detail-metric-card">
+                {build_tooltip_html('ROA')}
                 <div class="dm-label">ROA (총자산이익률)</div>
                 <div class="dm-val">{_fmt_pct(latest.get('ROA(%)'))}</div>
                 {_delta_html('ROA(%)')}
             </div>
             <div class="detail-metric-card">
+                {build_tooltip_html('영업이익률')}
                 <div class="dm-label">영업이익률</div>
                 <div class="dm-val">{_fmt_pct(latest.get('영업이익률(%)'))}</div>
                 {_delta_html('영업이익률(%)')}
             </div>
             <div class="detail-metric-card">
+                {build_tooltip_html('순이익률')}
                 <div class="dm-label">순이익률</div>
                 <div class="dm-val">{_fmt_pct(latest.get('순이익률(%)'))}</div>
                 {_delta_html('순이익률(%)')}
             </div>
             <div class="detail-metric-card">
+                {build_tooltip_html(stab_title)}
                 <div class="dm-label">{stab_title}</div>
                 <div class="dm-val">{stab_val}</div>
                 {stab_delta}
             </div>
             <div class="detail-metric-card">
+                {build_tooltip_html('PER_PBR')}
                 <div class="dm-label">PER / PBR</div>
                 <div class="dm-val" style="font-size:0.96rem;">{per_pbr_val}</div>
                 {pbr_delta}
@@ -1857,26 +2081,32 @@ def render_category_section(
                     </div>
                     <div class="kpi-grid">
                         <div class="kpi-cell highlight">
+                            {build_tooltip_html('ROE')}
                             <div class="kpi-label">ROE</div>
                             <div class="kpi-val">{roe_txt}{roe_delta_html}</div>
                         </div>
                         <div class="kpi-cell">
+                            {build_tooltip_html('ROA')}
                             <div class="kpi-label">ROA</div>
                             <div class="kpi-val">{roa_txt}</div>
                         </div>
                         <div class="kpi-cell">
+                            {build_tooltip_html('영업이익률')}
                             <div class="kpi-label">영업이익률</div>
                             <div class="kpi-val">{opm_txt}</div>
                         </div>
                         <div class="kpi-cell">
+                            {build_tooltip_html('순이익률')}
                             <div class="kpi-label">순이익률</div>
                             <div class="kpi-val">{npm_txt}</div>
                         </div>
                         <div class="kpi-cell">
+                            {build_tooltip_html(stab_lbl)}
                             <div class="kpi-label">{stab_lbl}</div>
                             <div class="kpi-val">{stab_txt}</div>
                         </div>
                         <div class="kpi-cell">
+                            {build_tooltip_html('PER_PBR')}
                             <div class="kpi-label">PER · PBR</div>
                             <div class="kpi-val" style="font-size:0.8rem;">{val_txt}</div>
                         </div>
