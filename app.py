@@ -393,7 +393,7 @@ CUSTOM_CSS = """
         border-radius: 8px;
         font-size: 0.85rem;
         color: #334155;
-        margin: 0.85rem 0 0.65rem 0;
+        margin: 0.35rem 0 0.35rem 0;
         line-height: 1.55;
         word-break: keep-all;
     }
@@ -405,7 +405,7 @@ CUSTOM_CSS = """
         padding: 0.95rem 1.15rem;
         font-size: 0.85rem;
         color: #1E293B;
-        margin: 0.1rem 0 1.1rem 0;
+        margin: 0.9rem 0 1.1rem 0;
         line-height: 1.62;
         box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
         word-break: keep-all;
@@ -451,9 +451,9 @@ CUSTOM_CSS = """
         color: #1E3A8A;
         margin-right: 0.35rem;
     }
-    /* 탭 터치 영역 및 가로 스크롤 보장 */
+    /* 탭 터치 영역, 가로 스크롤 보장 및 탭 간 '|' 구분선 표시 */
     div[data-testid="stTabs"] [role="tablist"] {
-        gap: 0.25rem;
+        gap: 0 !important;
         overflow-x: auto;
         overflow-y: hidden;
         white-space: nowrap;
@@ -463,12 +463,26 @@ CUSTOM_CSS = """
     div[data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar {
         display: none;
     }
-    div[data-testid="stTabs"] button {
+    div[data-testid="stTabs"] button[role="tab"] {
+        position: relative;
         font-weight: 600;
         font-size: 0.95rem;
         min-height: 42px;
-        padding-left: 0.85rem;
-        padding-right: 0.85rem;
+        padding-left: 1.05rem !important;
+        padding-right: 1.05rem !important;
+        overflow: visible !important;
+    }
+    div[data-testid="stTabs"] button[role="tab"]:not(:last-of-type)::after {
+        content: "|";
+        position: absolute;
+        right: 0;
+        top: 50%;
+        transform: translate(50%, -50%);
+        color: #94A3B8;
+        font-weight: 400;
+        font-size: 0.92rem;
+        pointer-events: none;
+        z-index: 2;
     }
 
     /* ---------------- 태블릿 반응형 (<= 960px) ---------------- */
@@ -2350,6 +2364,20 @@ def render_category_section(
             if not c_prv.empty:
                 prev_fin_by_code[code] = c_prv.iloc[-1]
 
+    # [탭 바로 하단] 금융 분야 선택 시 재무지표 구조 안내문을 최상단에 먼저 표시
+    if is_fin:
+        st.markdown(
+            """
+            <div class="notice-box">
+                <b>금융 분야 재무지표 안내</b><br>
+                은행·보험·금융지주사는 일반 제조·IT 기업과 재무제표 계정 체계가 다릅니다. 유동/비유동 구분을 적용하지 않아
+                <b>유동비율</b>이 산출되지 않으며, 예수금 및 보험계약부채 특성상 일반 부채비율 대신
+                <b>ROE, ROA, 영업이익률, 순이익률, 자기자본비율, PER·PBR, 영업이익, 당기순이익, 자산총계</b> 위주로 표시합니다.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
     # [상단] 시가총액 + 기업별 ROE 등 핵심 재무제표 지수 통합 카드
     st.markdown(
         f'<div class="section-title">{meta["label"]} 분야 시가총액 상위 3개사 및 핵심 재무지수 '
@@ -2451,19 +2479,6 @@ def render_category_section(
 
     if data_source_note:
         st.caption(f"ℹ️ {data_source_note}")
-
-    if is_fin:
-        st.markdown(
-            """
-            <div class="notice-box">
-                <b>금융 분야 재무지표 안내</b><br>
-                은행·보험·금융지주사는 일반 제조·IT 기업과 재무제표 계정 체계가 다릅니다. 유동/비유동 구분을 적용하지 않아
-                <b>유동비율</b>이 산출되지 않으며, 예수금 및 보험계약부채 특성상 일반 부채비율 대신
-                <b>ROE, ROA, 영업이익률, 순이익률, 자기자본비율, PER·PBR, 영업이익, 당기순이익, 자산총계</b> 위주로 표시합니다.
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
 
     if fin_df.empty:
         return
