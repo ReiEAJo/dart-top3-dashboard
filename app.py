@@ -398,27 +398,58 @@ CUSTOM_CSS = """
         word-break: keep-all;
     }
     .summary-box {
-        background-color: #EFF6FF;
+        background-color: #FFFFFF;
         border: 1px solid #DBEAFE;
-        border-radius: 8px;
-        padding: 0.68rem 0.95rem;
+        border-top: 3px solid #1D4ED8;
+        border-radius: 10px;
+        padding: 0.95rem 1.15rem;
         font-size: 0.85rem;
         color: #1E293B;
-        margin: 0 0 1rem 0;
-        line-height: 1.5;
+        margin: 0.1rem 0 1.1rem 0;
+        line-height: 1.62;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
         word-break: keep-all;
     }
+    .report-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.4rem;
+        padding-bottom: 0.55rem;
+        margin-bottom: 0.6rem;
+        border-bottom: 1px solid #EFF6FF;
+    }
     .summary-tag {
-        display: inline-block;
-        font-size: 0.73rem;
+        display: inline-flex;
+        align-items: center;
+        font-size: 0.78rem;
         font-weight: 700;
-        color: #1D4ED8;
-        background: #FFFFFF;
+        color: #1E40AF;
+        background: #EFF6FF;
         border: 1px solid #BFDBFE;
-        border-radius: 5px;
-        padding: 0.08rem 0.45rem;
-        margin-right: 0.45rem;
-        vertical-align: baseline;
+        border-radius: 6px;
+        padding: 0.15rem 0.55rem;
+    }
+    .report-meta {
+        font-size: 0.75rem;
+        color: #64748B;
+        font-weight: 500;
+    }
+    .report-body {
+        display: flex;
+        flex-direction: column;
+        gap: 0.42rem;
+    }
+    .report-item {
+        font-size: 0.84rem;
+        color: #334155;
+        line-height: 1.6;
+    }
+    .report-label {
+        font-weight: 700;
+        color: #1E3A8A;
+        margin-right: 0.35rem;
     }
     /* 탭 터치 영역 및 가로 스크롤 보장 */
     div[data-testid="stTabs"] [role="tablist"] {
@@ -510,7 +541,11 @@ CUSTOM_CSS = """
         }
         .summary-box {
             font-size: 0.8rem;
-            padding: 0.62rem 0.8rem;
+            padding: 0.8rem 0.9rem;
+        }
+        .report-item {
+            font-size: 0.8rem;
+            line-height: 1.55;
         }
         .detail-metric-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1614,12 +1649,31 @@ def _with_josa(word: str, pair: Tuple[str, str]) -> str:
     return f"{word}{_josa(word, pair)}"
 
 
-def build_top3_comparison_summary(
+def _fmt_eok_compact(val: Optional[float]) -> str:
+    """억 원 단위 수치를 리포트 문장용 '조' 또는 '억' 단위로 간결하게 표기합니다."""
+    if val is None or pd.isna(val):
+        return "-"
+    v = float(val)
+    sign = "-" if v < 0 else ""
+    av = abs(v)
+    if av >= 10000:
+        return f"{sign}{av / 10000:,.1f}조"
+    return f"{sign}{av:,.0f}억"
+
+
+def build_top3_comparison_report_html(
+    category: str,
     top3_df: pd.DataFrame,
+    fin_df: pd.DataFrame,
     df_bar: pd.DataFrame,
+    target_year: int,
+    reprt_label: str,
     is_fin: bool,
 ) -> str:
-    """선택된 기준 연도 데이터를 바탕으로 Top 3 기업을 100자 내외 한 문장으로 비교 요약합니다."""
+    """
+    선택된 기준 연도 및 3개년 추이 데이터를 바탕으로 Top 3 기업을
+    외형·수익성·건전성/밸류에이션 3개 항목의 애널리스트 리포트 형식(약 280~330자)으로 생성합니다.
+    """
     if top3_df.empty or df_bar.empty or len(df_bar) < 2:
         return ""
 
@@ -1635,106 +1689,215 @@ def build_top3_comparison_summary(
         return ""
 
     c1 = merged.iloc[0]
+    c2 = merged.iloc[1]
+    c3 = merged.iloc[2] if len(merged) >= 3 else None
     c1_nm = str(c1["Name"])
+
+    def _mcap_jo(row: pd.Series) -> str:
+        return f"{float(row['Marcap']) / 1e12:,.1f}조"
 
     def _max_row(col: str) -> Optional[pd.Series]:
         valid = merged[merged[col].notna()]
         return valid.loc[valid[col].astype(float).idxmax()] if not valid.empty else None
 
-    def _min_row(col: str) -> Optional[pd.Series]:
+    def _min_pos_row(col: str) -> Optional[pd.Series]:
         valid = merged[merged[col].notna() & (merged[col].astype(float) > 0)]
         return valid.loc[valid[col].astype(float).idxmin()] if not valid.empty else None
 
+    def _roe_yoy_phrase(code_str: str) -> str:
+        sub = fin_df[fin_df["종목코드"] == code_str].sort_values("연도")
+        cur_s = sub[sub["연도"] == target_year]
+        prv_s = sub[sub["연도"] < target_year]
+        if cur_s.empty or prv_s.empty:
+            return ""
+        cv, pv = cur_s.iloc[-1].get("ROE(%)"), prv_s.iloc[-1].get("ROE(%)")
+        if cv is None or pv is None or pd.isna(cv) or pd.isna(pv):
+            return ""
+        diff = float(cv) - float(pv)
+        sgn = "+" if diff > 0 else ""
+        return f", 전년비 {sgn}{diff:.2f}%p"
+
     roe_top = _max_row("ROE(%)")
     opm_top = _max_row("영업이익률(%)")
+    pbr_low = _min_pos_row("PBR(배)")
 
     if is_fin:
+        asset_top = _max_row("자산총계(억원)")
+        ni_top = _max_row("당기순이익(억원)")
         eq_top = _max_row("자기자본비율(%)")
-        if roe_top is not None and str(roe_top["Name"]) != c1_nm:
-            roe_nm = str(roe_top["Name"])
-            roe_v = float(roe_top["ROE(%)"])
-            others = [r for _, r in merged.iterrows() if str(r["Name"]) not in (c1_nm, roe_nm)]
-            if eq_top is not None and str(eq_top["Name"]) == c1_nm and others:
-                rem = others[0]
-                rem_nm = str(rem["Name"])
-                c1_eq = float(c1["자기자본비율(%)"])
-                if opm_top is not None and str(opm_top["Name"]) == rem_nm:
-                    rem_opm = float(rem["영업이익률(%)"])
-                    return (
-                        f"시총·자본비율은 {c1_nm}({c1_eq:.1f}%){_josa(c1_nm, ('이', '가'))} 앞서며, "
-                        f"수익성(ROE)·순이익은 {roe_nm}({roe_v:.1f}%){_josa(roe_nm, ('이', '가'))} 1위, "
-                        f"영업이익률은 {rem_nm}({rem_opm:.1f}%){_josa(rem_nm, ('이', '가'))} 가장 우수합니다."
-                    )
-                return (
-                    f"시총·자본비율은 {c1_nm}({c1_eq:.1f}%){_josa(c1_nm, ('이', '가'))} 선두이고, "
-                    f"수익성(ROE)은 {roe_nm}({roe_v:.1f}%){_josa(roe_nm, ('이', '가'))} 1위이며 "
-                    f"{_with_josa(rem_nm, ('은', '는'))} ROE {float(rem.get('ROE(%)') or 0):.1f}%로 뒤를 잇습니다."
+
+        # 1) 외형 · 시장 지위
+        if asset_top is not None and str(asset_top["Name"]) != c1_nm:
+            at_nm = str(asset_top["Name"])
+            ni_nm = str(ni_top["Name"]) if ni_top is not None else at_nm
+            line1 = (
+                f"시가총액은 <b>{c1_nm}</b>({_mcap_jo(c1)}){_josa(c1_nm, ('이', '가'))} 선두이나, "
+                f"총자산 외형은 <b>{at_nm}</b>({_fmt_eok_compact(asset_top.get('자산총계(억원)'))}){_josa(at_nm, ('이', '가'))} 가장 크고 "
+                f"당기순이익 규모도 <b>{ni_nm}</b>({_fmt_eok_compact(ni_top.get('당기순이익(억원)') if ni_top is not None else None)}){_josa(ni_nm, ('이', '가'))} 앞섭니다."
+            )
+        else:
+            c2_nm = str(c2["Name"])
+            c3_part = f"·<b>{c3['Name']}</b>({_mcap_jo(c3)})" if c3 is not None else ""
+            line1 = (
+                f"<b>{c1_nm}</b>({_mcap_jo(c1)}){_josa(c1_nm, ('이', '가'))} 시가총액과 자산총계"
+                f"({_fmt_eok_compact(c1.get('자산총계(억원)'))}) 모두 1위이며, "
+                f"<b>{c2_nm}</b>({_mcap_jo(c2)}){c3_part} 순으로 시장 규모를 형성하고 있습니다."
+            )
+
+        # 2) 수익성 · 실적 추이
+        if roe_top is not None:
+            r_nm = str(roe_top["Name"])
+            r_val = float(roe_top["ROE(%)"])
+            r_yoy = _roe_yoy_phrase(str(roe_top["Code"]))
+            rest = [r for _, r in merged.iterrows() if str(r["Name"]) != r_nm]
+            if opm_top is not None and str(opm_top["Name"]) != r_nm:
+                o_nm = str(opm_top["Name"])
+                o_val = float(opm_top["영업이익률(%)"])
+                third = [r for r in rest if str(r["Name"]) != o_nm]
+                third_txt = (
+                    f", <b>{third[0]['Name']}</b>{_josa(str(third[0]['Name']), ('은', '는'))} "
+                    f"ROE {float(third[0].get('ROE(%)') or 0):.2f}%를 기록했습니다."
+                    if third
+                    else "를 기록 중입니다."
                 )
-            if others:
-                rem = others[0]
-                rem_nm = str(rem["Name"])
-                return (
-                    f"시총은 {_with_josa(c1_nm, ('이', '가'))} 1위이나 수익성(ROE)은 "
-                    f"{roe_nm}({roe_v:.1f}%){_josa(roe_nm, ('이', '가'))} 가장 높으며, "
-                    f"{_with_josa(rem_nm, ('은', '는'))} ROE {float(rem.get('ROE(%)') or 0):.1f}%를 기록했습니다."
+                line2 = (
+                    f"자본효율성(ROE)은 <b>{r_nm}</b>({r_val:.2f}%{r_yoy}){_josa(r_nm, ('이', '가'))} 1위이고 "
+                    f"영업이익률은 <b>{o_nm}</b>({o_val:.2f}%){_josa(o_nm, ('이', '가'))} 가장 높으며{third_txt}"
                 )
-        c2 = merged.iloc[1]
-        c3 = merged.iloc[2] if len(merged) >= 3 else None
-        c1_roe = float(c1.get("ROE(%)") or 0)
-        if c3 is not None:
-            c2_nm, c3_nm = str(c2["Name"]), str(c3["Name"])
-            return (
-                f"{_with_josa(c1_nm, ('이', '가'))} 시총과 ROE({c1_roe:.1f}%) 모두 선두이며, "
-                f"{c2_nm}({float(c2.get('ROE(%)') or 0):.1f}%){_josa(c2_nm, ('과', '와'))} "
-                f"{c3_nm}({float(c3.get('ROE(%)') or 0):.1f}%){_josa(c3_nm, ('이', '가'))} 안정적 수익성으로 뒤를 잇습니다."
-            )
-        return f"{_with_josa(c1_nm, ('이', '가'))} 시총과 ROE({c1_roe:.1f}%) 모두 선두를 기록 중입니다."
+            else:
+                rest_sorted = sorted(rest, key=lambda x: float(x.get("ROE(%)") if pd.notna(x.get("ROE(%)")) else -999), reverse=True)
+                rest_txt = ", ".join(
+                    f"<b>{r['Name']}</b>(ROE {float(r.get('ROE(%)') or 0):.2f}%)" for r in rest_sorted
+                )
+                line2 = (
+                    f"수익성은 <b>{r_nm}</b>(ROE {r_val:.2f}%{r_yoy}·영업이익률 "
+                    f"{float(roe_top.get('영업이익률(%)') or 0):.2f}%){_josa(r_nm, ('이', '가'))} 가장 우수하며, "
+                    f"{rest_txt} 순으로 뒤를 잇습니다."
+                )
+        else:
+            line2 = "3사 모두 안정적인 이자·보험 손익 기반의 수익 구조를 유지하고 있습니다."
 
-    # 비금융 (IT · AI · 산업)
-    rev_top = _max_row("매출액(억원)")
-    debt_best = _min_row("부채비율(%)")
-
-    if roe_top is not None and str(roe_top["Name"]) != c1_nm:
-        roe_nm = str(roe_top["Name"])
-        roe_v = float(roe_top["ROE(%)"])
-        others = [r for _, r in merged.iterrows() if str(r["Name"]) not in (c1_nm, roe_nm)]
-        rem = others[0] if others else None
-        rem_nm = str(rem["Name"]) if rem is not None else ""
-
-        if rev_top is not None and str(rev_top["Name"]) != c1_nm and rem is not None and str(rev_top["Name"]) == rem_nm:
-            return (
-                f"시총은 {_with_josa(c1_nm, ('이', '가'))} 1위이나 매출 규모는 {rem_nm}, "
-                f"수익성(ROE)과 안정성은 {roe_nm}({roe_v:.1f}%){_josa(roe_nm, ('이', '가'))} 3사 중 가장 우수합니다."
-            )
-        if opm_top is not None and str(opm_top["Name"]) == c1_nm and rem is not None:
-            return (
-                f"시총·영업이익률은 {c1_nm}({float(c1['영업이익률(%)']):.1f}%){_josa(c1_nm, ('이', '가'))} 앞서고, "
-                f"ROE는 {roe_nm}({roe_v:.1f}%){_josa(roe_nm, ('이', '가'))} 1위이며 "
-                f"{_with_josa(rem_nm, ('은', '는'))} 영업이익률 {float(rem.get('영업이익률(%)') or 0):.1f}%입니다."
-            )
-        if debt_best is not None and str(debt_best["Name"]) == c1_nm and rem is not None:
-            return (
-                f"시총·매출과 안정성(부채비율 {float(c1['부채비율(%)']):.1f}%)은 {_with_josa(c1_nm, ('이', '가'))} 앞서고, "
-                f"수익성은 {roe_nm}(ROE {roe_v:.1f}%){_josa(roe_nm, ('이', '가'))} 돋보이며 "
-                f"{_with_josa(rem_nm, ('은', '는'))} ROE {float(rem.get('ROE(%)') or 0):.1f}%입니다."
-            )
-        if rem is not None:
-            return (
-                f"시총 1위는 {c1_nm}이나 수익성(ROE)은 {roe_nm}({roe_v:.1f}%){_josa(roe_nm, ('이', '가'))} 가장 높으며, "
-                f"{_with_josa(rem_nm, ('은', '는'))} ROE {float(rem.get('ROE(%)') or 0):.1f}%를 기록 중입니다."
-            )
-
-    c2 = merged.iloc[1]
-    c3 = merged.iloc[2] if len(merged) >= 3 else None
-    c1_roe = float(c1.get("ROE(%)") or 0)
-    if c3 is not None:
-        c2_nm, c3_nm = str(c2["Name"]), str(c3["Name"])
-        return (
-            f"{_with_josa(c1_nm, ('이', '가'))} 시총과 수익성(ROE {c1_roe:.1f}%) 모두 선두이며, "
-            f"{c2_nm}({float(c2.get('ROE(%)') or 0):.1f}%){_josa(c2_nm, ('과', '와'))} "
-            f"{c3_nm}({float(c3.get('ROE(%)') or 0):.1f}%){_josa(c3_nm, ('이', '가'))} 뒤를 잇습니다."
+        # 3) 건전성 · 밸류에이션
+        eq_part = (
+            f"자본완충력(자기자본비율)은 <b>{eq_top['Name']}</b>({float(eq_top['자기자본비율(%)']):.2f}%)"
+            f"{_josa(str(eq_top['Name']), ('이', '가'))} 가장 견고하며, "
+            if eq_top is not None
+            else ""
         )
-    return f"{_with_josa(c1_nm, ('이', '가'))} 시총과 ROE({c1_roe:.1f}%) 모두 선두를 기록 중입니다."
+        if pbr_low is not None:
+            p_nm = str(pbr_low["Name"])
+            per_s = _fmt_mult(pbr_low.get("PER(배)"))
+            pbr_s = f"{float(pbr_low['PBR(배)']):.2f}배"
+            line3 = (
+                f"{eq_part}밸류에이션은 <b>{p_nm}</b>(PBR {pbr_s}·PER {per_s}) 등 전반적으로 "
+                f"순자산 대비 저평가 구간에서 거래되고 있습니다."
+            )
+        else:
+            line3 = f"{eq_part}업권 특성에 맞춘 자본 적정성을 안정적으로 유지하고 있습니다."
+
+    else:
+        rev_top = _max_row("매출액(억원)")
+        op_top = _max_row("영업이익(억원)")
+        debt_low = _min_pos_row("부채비율(%)")
+
+        # 1) 외형 · 성장성
+        if rev_top is not None and str(rev_top["Name"]) != c1_nm:
+            rv_nm = str(rev_top["Name"])
+            line1 = (
+                f"시가총액은 <b>{c1_nm}</b>({_mcap_jo(c1)}){_josa(c1_nm, ('이', '가'))} 1위이나 "
+                f"매출·영업이익 외형은 <b>{rv_nm}</b>(매출 {_fmt_eok_compact(rev_top.get('매출액(억원)'))}·"
+                f"영업이익 {_fmt_eok_compact(rev_top.get('영업이익(억원)'))}){_josa(rv_nm, ('이', '가'))} 가장 큰 규모를 보입니다."
+            )
+        else:
+            g1 = c1.get("매출액증가율(%)")
+            g1_txt = f", 전년비 {'+' if float(g1) > 0 else ''}{float(g1):.1f}%" if pd.notna(g1) else ""
+            if op_top is not None and str(op_top["Name"]) != c1_nm:
+                op_nm = str(op_top["Name"])
+                line1 = (
+                    f"<b>{c1_nm}</b>({_mcap_jo(c1)}){_josa(c1_nm, ('이', '가'))} 시가총액과 매출액"
+                    f"({_fmt_eok_compact(c1.get('매출액(억원)'))}{g1_txt}) 1위이나, "
+                    f"영업이익 규모는 <b>{op_nm}</b>({_fmt_eok_compact(op_top.get('영업이익(억원)'))})"
+                    f"{_josa(op_nm, ('이', '가'))} 선두를 기록했습니다."
+                )
+            else:
+                c2_nm = str(c2["Name"])
+                c3_tail = f"·<b>{c3['Name']}</b>(매출 {_fmt_eok_compact(c3.get('매출액(억원)'))})" if c3 is not None else ""
+                line1 = (
+                    f"<b>{c1_nm}</b>({_mcap_jo(c1)}){_josa(c1_nm, ('이', '가'))} 시가총액과 매출액"
+                    f"({_fmt_eok_compact(c1.get('매출액(억원)'))}{g1_txt}) 선두를 차지했으며, "
+                    f"<b>{c2_nm}</b>(매출 {_fmt_eok_compact(c2.get('매출액(억원)'))}){c3_tail} 순으로 외형이 이어집니다."
+                )
+
+        # 2) 수익성 · 실적 추이
+        if roe_top is not None:
+            r_nm = str(roe_top["Name"])
+            r_val = float(roe_top["ROE(%)"])
+            r_yoy = _roe_yoy_phrase(str(roe_top["Code"]))
+            rest = [r for _, r in merged.iterrows() if str(r["Name"]) != r_nm]
+            if opm_top is not None and str(opm_top["Name"]) != r_nm:
+                o_nm = str(opm_top["Name"])
+                o_val = float(opm_top["영업이익률(%)"])
+                third = [r for r in rest if str(r["Name"]) != o_nm]
+                third_txt = (
+                    f", <b>{third[0]['Name']}</b>{_josa(str(third[0]['Name']), ('은', '는'))} "
+                    f"영업이익률 {float(third[0].get('영업이익률(%)') or 0):.2f}%·ROE {float(third[0].get('ROE(%)') or 0):.2f}%입니다."
+                    if third
+                    else "입니다."
+                )
+                line2 = (
+                    f"자본수익성(ROE)은 <b>{r_nm}</b>({r_val:.2f}%{r_yoy}){_josa(r_nm, ('이', '가'))} 앞서고 "
+                    f"영업이익률은 <b>{o_nm}</b>({o_val:.2f}%){_josa(o_nm, ('이', '가'))} 1위이며{third_txt}"
+                )
+            else:
+                rest_sorted = sorted(rest, key=lambda x: float(x.get("ROE(%)") if pd.notna(x.get("ROE(%)")) else -999), reverse=True)
+                rest_txt = ", ".join(
+                    f"<b>{r['Name']}</b>(ROE {float(r.get('ROE(%)') or 0):.2f}%·영업이익률 {float(r.get('영업이익률(%)') or 0):.2f}%)"
+                    for r in rest_sorted
+                )
+                line2 = (
+                    f"수익성은 <b>{r_nm}</b>(ROE {r_val:.2f}%{r_yoy}·영업이익률 "
+                    f"{float(roe_top.get('영업이익률(%)') or 0):.2f}%){_josa(r_nm, ('이', '가'))} 선두이며, "
+                    f"{rest_txt} 순으로 나타납니다."
+                )
+        else:
+            line2 = "업황 사이클에 따라 기업별 영업마진과 ROE 차별화가 나타나고 있습니다."
+
+        # 3) 재무안정성 · 밸류에이션
+        stab_txt = ""
+        if debt_low is not None:
+            d_nm = str(debt_low["Name"])
+            stab_txt = (
+                f"재무안정성(부채비율)은 <b>{d_nm}</b>({float(debt_low['부채비율(%)']):.2f}%)"
+                f"{_josa(d_nm, ('이', '가'))} 가장 우량하며, "
+            )
+        if pbr_low is not None:
+            p_nm = str(pbr_low["Name"])
+            pbr_s = f"{float(pbr_low['PBR(배)']):.2f}배"
+            per_s = _fmt_mult(pbr_low.get("PER(배)"))
+            high_pbr = _max_row("PBR(배)")
+            growth_prem = (
+                f" 반면 <b>{high_pbr['Name']}</b>(PBR {float(high_pbr['PBR(배)']):.2f}배)"
+                f"{_josa(str(high_pbr['Name']), ('은', '는'))} 성장 기대감이 반영된 밸류에이션을 받고 있습니다."
+                if (high_pbr is not None and str(high_pbr["Name"]) != p_nm)
+                else ""
+            )
+            line3 = f"{stab_txt}밸류에이션 부담은 <b>{p_nm}</b>(PBR {pbr_s}·PER {per_s}){_josa(p_nm, ('이', '가'))} 가장 낮습니다.{growth_prem}"
+        else:
+            line3 = f"{stab_txt}전반적으로 안정적인 재무구조를 유지하고 있습니다."
+
+    return (
+        f'<div class="summary-box">'
+        f'<div class="report-header">'
+        f'<span class="summary-tag">📋 {category} Top 3 재무 분석 리포트</span>'
+        f'<span class="report-meta">{target_year}년 {reprt_label} 기준 종합 진단</span>'
+        f"</div>"
+        f'<div class="report-body">'
+        f'<div class="report-item"><span class="report-label">[외형 · 시장지위]</span>{line1}</div>'
+        f'<div class="report-item"><span class="report-label">[수익성 · 실적추이]</span>{line2}</div>'
+        f'<div class="report-item"><span class="report-label">[건전성 · 밸류에이션]</span>{line3}</div>'
+        f"</div>"
+        f"</div>"
+    )
 def format_marcap_krw(marcap_won: float) -> str:
     eok = marcap_won / 1e8
     if eok >= 10000:
@@ -2307,13 +2470,18 @@ def render_category_section(
 
     df_bar = fin_df[fin_df["연도"] == target_bar_year].copy()
 
-    # 금융 분야 안내문 바로 아래(및 각 탭 동일 위치)에 100자 내외 Top 3 한줄 비교 요약 표시
-    brief_summary = build_top3_comparison_summary(top3_df, df_bar, is_fin)
-    if brief_summary:
-        st.markdown(
-            f'<div class="summary-box"><span class="summary-tag">Top 3 비교 요약</span>{brief_summary}</div>',
-            unsafe_allow_html=True,
-        )
+    # 금융 분야 안내문 바로 아래(및 각 탭 동일 위치)에 리포트 형식 Top 3 종합 비교 브리핑 표시
+    report_html = build_top3_comparison_report_html(
+        category=category,
+        top3_df=top3_df,
+        fin_df=fin_df,
+        df_bar=df_bar,
+        target_year=target_bar_year,
+        reprt_label=reprt_label,
+        is_fin=is_fin,
+    )
+    if report_html:
+        st.markdown(report_html, unsafe_allow_html=True)
 
     # 개별 기업별 재무제표 지수 상세 성적표 조회 섹션
     st.markdown(
