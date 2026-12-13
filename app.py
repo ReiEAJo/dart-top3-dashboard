@@ -451,9 +451,9 @@ CUSTOM_CSS = """
         color: #1E3A8A;
         margin-right: 0.35rem;
     }
-    /* 탭 터치 영역, 가로 스크롤 보장 및 탭 간 '|' 구분선 표시 */
+    /* 탭 터치 영역, 넉넉한 여백 및 탭 간 '|' 구분선 표시 (Streamlit 구버전 button & 신버전 div[role="tab"] 모두 호환) */
     div[data-testid="stTabs"] [role="tablist"] {
-        gap: 0 !important;
+        gap: 2.4rem !important;
         overflow-x: auto;
         overflow-y: hidden;
         white-space: nowrap;
@@ -463,22 +463,22 @@ CUSTOM_CSS = """
     div[data-testid="stTabs"] [role="tablist"]::-webkit-scrollbar {
         display: none;
     }
-    div[data-testid="stTabs"] button[role="tab"] {
-        position: relative;
-        font-weight: 600;
-        font-size: 0.95rem;
+    div[data-testid="stTabs"] [role="tab"] {
+        position: relative !important;
+        font-weight: 600 !important;
+        font-size: 0.96rem !important;
         min-height: 42px;
-        padding-left: 1.05rem !important;
-        padding-right: 1.05rem !important;
+        padding-left: 0.35rem !important;
+        padding-right: 0.35rem !important;
         overflow: visible !important;
     }
-    div[data-testid="stTabs"] button[role="tab"]:not(:last-of-type)::after {
+    div[data-testid="stTabs"] [role="tab"]:not(:last-child)::after {
         content: "|";
         position: absolute;
-        right: 0;
+        right: -1.2rem;
         top: 50%;
         transform: translate(50%, -50%);
-        color: #94A3B8;
+        color: #CBD5E1;
         font-weight: 400;
         font-size: 0.92rem;
         pointer-events: none;
@@ -522,13 +522,19 @@ CUSTOM_CSS = """
         .status-badge.mobile-tip {
             display: inline-flex;
         }
-        div[data-testid="stTabs"] button {
+        div[data-testid="stTabs"] [role="tablist"] {
+            gap: 1.3rem !important;
+        }
+        div[data-testid="stTabs"] [role="tab"] {
             flex: 1 1 auto;
             justify-content: center;
-            font-size: 0.86rem;
-            padding-left: 0.6rem;
-            padding-right: 0.6rem;
+            font-size: 0.86rem !important;
+            padding-left: 0.25rem !important;
+            padding-right: 0.25rem !important;
             min-height: 40px;
+        }
+        div[data-testid="stTabs"] [role="tab"]:not(:last-child)::after {
+            right: -0.65rem;
         }
         .top-card {
             padding: 0.95rem 1rem;
