@@ -544,24 +544,39 @@ def _render_summary_st_cards(metrics_5y: pd.DataFrame, corp_code: str) -> None:
         },
     ]
 
+    has_native_card = hasattr(st, "card")
     for row_start in (0, 3):
         cols = st.columns(3)
         for idx, spec in enumerate(card_specs[row_start : row_start + 3]):
             with cols[idx]:
-                card = st.card(
-                    spec["title"],
-                    border=True,
-                    height="stretch",
-                    key=f"stcard_{corp_code}_{spec['key']}",
-                )
-                with card.header_extras:
-                    win_opt = st.segmented_control(
-                        "추이 구간",
-                        options=["3Y", "5Y"],
-                        default="5Y",
-                        key=f"hdr_win_{corp_code}_{spec['key']}",
-                        label_visibility="collapsed",
+                if has_native_card:
+                    card = st.card(
+                        spec["title"],
+                        border=True,
+                        height="stretch",
+                        key=f"stcard_{corp_code}_{spec['key']}",
                     )
+                    with card.header_extras:
+                        win_opt = st.segmented_control(
+                            "추이 구간",
+                            options=["3Y", "5Y"],
+                            default="5Y",
+                            key=f"hdr_win_{corp_code}_{spec['key']}",
+                            label_visibility="collapsed",
+                        )
+                else:
+                    card = st.container(border=True)
+                    with card:
+                        h_l, h_r = st.columns([1.6, 1.0])
+                        h_l.markdown(f"**{spec['title']}**")
+                        with h_r:
+                            win_opt = st.segmented_control(
+                                "추이 구간",
+                                options=["3Y", "5Y"],
+                                default="5Y",
+                                key=f"hdr_win_{corp_code}_{spec['key']}",
+                                label_visibility="collapsed",
+                            )
                 n_win = 3 if win_opt == "3Y" else 5
                 sub_series = pd.to_numeric(metrics_5y[spec["col"]], errors="coerce").tail(n_win)
                 spark_vals = [float(v) for v in sub_series.dropna().tolist()]
