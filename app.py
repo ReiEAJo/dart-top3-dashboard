@@ -769,15 +769,9 @@ STRETCH_KW = _get_stretch_kw()
 
 
 def get_default_api_key() -> str:
-    env_key = os.getenv("DART_API_KEY", "").strip()
-    if env_key:
-        return env_key
-    try:
-        if "DART_API_KEY" in st.secrets:
-            return str(st.secrets["DART_API_KEY"]).strip()
-    except Exception:
-        pass
-    return ""
+    from dart_api import read_dart_api_key
+
+    return read_dart_api_key()
 
 
 REPORT_OPTIONS = {

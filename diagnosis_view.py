@@ -1260,10 +1260,24 @@ def render_dart_diagnosis_page(
 
     if not api_key:
         st.warning(
-            "Open DART API 인증키가 설정되지 않았습니다. 좌측 사이드바 또는 `.env` / `st.secrets[\"DART_API_KEY\"]`에 "
-            "인증키를 입력하면 실제 공시 재무제표 진단 화면이 표시됩니다. (예시 숫자를 임의로 하드코딩하지 않습니다.)"
+            "현재 배포 서버(Streamlit Cloud)의 **Secrets**에 `DART_API_KEY`가 아직 등록되지 않았습니다. "
+            "(보안 규칙상 로컬 `.env` 파일은 GitHub에 업로드되지 않습니다.)"
         )
-        return
+        inline_key = st.text_input(
+            "📱 모바일/웹 임시 인증키 바로 입력 (또는 Streamlit Cloud → Settings → Secrets에 등록)",
+            value="",
+            type="password",
+            placeholder="40자리 Open DART API 인증키 붙여넣기",
+            key="diag_inline_mobile_api_key",
+        ).strip()
+        if inline_key:
+            api_key = inline_key
+        else:
+            st.caption(
+                "영구 적용 방법: **share.streamlit.io → 해당 앱 우측 `⋮` → Settings → Secrets**에 "
+                "`DART_API_KEY = \"발급받은_40자리_키\"` 를 저장하면 모바일 접속 시마다 자동 연결됩니다."
+            )
+            return
 
     with st.spinner("Open DART 상장기업 고유번호(corp_code) 디렉터리를 확인하는 중..."):
         try:

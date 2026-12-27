@@ -90,15 +90,21 @@ def create_dart_session() -> requests.Session:
 
 
 def read_dart_api_key() -> str:
-    """st.secrets['DART_API_KEY'] 또는 환경변수 DART_API_KEY에서 인증키를 읽는다."""
+    """st.secrets 또는 환경변수에서 DART API 인증키를 읽는다 (대소문자/별칭 키 호환)."""
+    candidate_keys = ("DART_API_KEY", "OPENDART_API_KEY", "dart_api_key", "opendart_api_key")
     try:
-        if "DART_API_KEY" in st.secrets:
-            secret_val = str(st.secrets["DART_API_KEY"]).strip()
-            if secret_val:
-                return secret_val
+        for k in candidate_keys:
+            if k in st.secrets:
+                secret_val = str(st.secrets[k]).strip().strip('"').strip("'")
+                if secret_val:
+                    return secret_val
     except Exception:
         pass
-    return os.getenv("DART_API_KEY", "").strip()
+    for k in candidate_keys:
+        env_val = os.getenv(k, "").strip().strip('"').strip("'")
+        if env_val:
+            return env_val
+    return ""
 
 
 @dataclass
