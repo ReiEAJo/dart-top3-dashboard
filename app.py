@@ -17,12 +17,14 @@ import streamlit as st
 from dotenv import load_dotenv
 from requests.adapters import HTTPAdapter
 
+from diagnosis_view import render_dart_diagnosis_page
+
 # .env 환경변수 로드
 load_dotenv()
 
 # 페이지 기본 설정 (initial_sidebar_state="auto": 데스크톱은 펼침, 모바일 화면은 자동 접힘)
 st.set_page_config(
-    page_title="국내 업종별 Top 10 재무제표 분석 대시보드",
+    page_title="DART 재무 진단 대시보드",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="auto",
@@ -3134,9 +3136,9 @@ def main() -> None:
 
         st.divider()
         st.caption(
-            "**두 가지 순위 버전 안내**\n"
-            "- **시가총액 기준**: 시장 가치(주가×발행주식수) 상위 1~10위\n"
-            "- **재무제표 기준**: ROE·실질 순이익/영업이익 체력·재무건전성 종합 상위 1~10위"
+            "**두 가지 대시보드 버전 안내**\n"
+            "- **시가총액 기준**: 분야별 시장 가치(주가×발행주식수) 상위 1~10위 비교\n"
+            "- **재무제표 기준**: DART 재무 진단 대시보드 (4대 핵심 질문 · 7개 섹션 · 최근 5년 정밀 진단)"
         )
 
     # ---------------- [좌측 상단] 버전 전환 버튼 (시가총액 기준 vs 재무제표 기준) ----------------
@@ -3171,6 +3173,14 @@ def main() -> None:
             return
 
     is_fin_mode = ranking_mode == MODE_FINANCIAL
+    if is_fin_mode:
+        render_dart_diagnosis_page(
+            api_key=api_key_input,
+            universe_df=universe_df,
+            default_base_year=base_year,
+        )
+        return
+
     api_badge = (
         '<span class="status-badge live">● OpenDART API 연동 활성</span>'
         if api_key_input
